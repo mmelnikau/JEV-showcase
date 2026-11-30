@@ -19,6 +19,9 @@ export const MAGIC_STORAGE_KEY = "jevinyl.magic";
 /** Window event that reopens the modal (sent by the navbar button). */
 export const MAGIC_OPEN_EVENT = "jevinyl:open-magic";
 
+/** Window event sent after the stored value changes in this tab. */
+export const MAGIC_CHANGE_EVENT = "jevinyl:magic-changed";
+
 type Stored = { status: "saved"; profile: MagicProfile } | { status: "dismissed" };
 
 const GENDERS = ["Woman", "Man", "Non-binary", "Prefer not to say"];
@@ -36,9 +39,18 @@ function readStored(): Stored | null {
   }
 }
 
+/** Log out: forget everything the visitor told us, as if they had never visited. */
+export function forgetMagic() {
+  try {
+    localStorage.removeItem(MAGIC_STORAGE_KEY);
+    window.dispatchEvent(new Event(MAGIC_CHANGE_EVENT));
+  } catch {}
+}
+
 function remember(value: Stored) {
   try {
     localStorage.setItem(MAGIC_STORAGE_KEY, JSON.stringify(value));
+    window.dispatchEvent(new Event(MAGIC_CHANGE_EVENT));
   } catch {
     // Storage blocked (private mode, disabled site data): the modal just shows again next time.
   }
