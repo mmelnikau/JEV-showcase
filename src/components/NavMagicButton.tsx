@@ -1,8 +1,9 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { MAGIC_CHANGE_EVENT, MAGIC_OPEN_EVENT, MAGIC_STORAGE_KEY, forgetMagic } from "./MagicModal";
+import { useEffect, useId, useRef, useState } from "react";
+import { MAGIC_OPEN_EVENT, forgetMagic } from "./MagicModal";
+import { useMagicProfile } from "./useMagicProfile";
 
 const LABEL = "JEVinyl - JEV showcase";
 
@@ -11,39 +12,10 @@ export function NavLabel() {
   return <span className="text-sm text-foreground/60">{LABEL}</span>;
 }
 
-function subscribe(onChange: () => void) {
-  window.addEventListener(MAGIC_CHANGE_EVENT, onChange);
-  window.addEventListener("storage", onChange); // Saved in another tab.
-  return () => {
-    window.removeEventListener(MAGIC_CHANGE_EVENT, onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
-
-function readRaw() {
-  try {
-    return localStorage.getItem(MAGIC_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-/** The saved visitor's name, or null when we don't know them (nothing saved, or they said no). */
-function useSavedName() {
-  const raw = useSyncExternalStore(subscribe, readRaw, () => null);
-  if (!raw) return null;
-  try {
-    const stored = JSON.parse(raw);
-    return stored?.status === "saved" && stored.profile?.name ? String(stored.profile.name) : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Navbar label on the magic page: greets a known visitor, otherwise a button that opens the modal. */
 export function NavMagicButton() {
   const onMagicPage = usePathname() === "/ai-with-magic";
-  const name = useSavedName();
+  const name = useMagicProfile()?.name;
 
   if (!onMagicPage) return <NavLabel />;
   if (name) return <UserMenu name={name} />;
@@ -96,9 +68,11 @@ function UserMenu({ name }: { name: string }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
-        className="flex items-center gap-1 rounded-md text-sm text-foreground/80 transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-fuchsia-400/50 focus-visible:outline-none"
+        className="flex items-center gap-1 rounded-md text-sm font-semibold text-white transition hover:opacity-85 focus-visible:ring-2 focus-visible:ring-reply/60 focus-visible:outline-none"
       >
-        Hello, {name}!
+        <span>
+          Hello, <span className="text-reply">{name}</span>!
+        </span>
         <svg
           viewBox="0 0 24 24"
           aria-hidden

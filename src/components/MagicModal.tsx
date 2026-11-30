@@ -8,6 +8,7 @@ export type MagicProfile = {
   name: string;
   age: number;
   gender: string;
+  /** Empty when the visitor skipped it. */
   genre: string;
   artists: string[];
   savedAt: string;
@@ -117,7 +118,7 @@ export function MagicModal() {
         name: String(data.get("name")).trim(),
         age: Number(data.get("age")),
         gender: String(data.get("gender")),
-        genre: String(data.get("genre")).trim(),
+        genre: String(data.get("genre") ?? "").trim(),
         artists: leftover && !artists.includes(leftover) ? [...artists, leftover] : artists,
         savedAt: new Date().toISOString(),
       },
@@ -243,12 +244,11 @@ export function MagicModal() {
 
           <div className="mt-4">
             <label htmlFor={`${ids}-genre`} className={labelClass}>
-              Favourite genre
+              Favourite genre <span className="text-xs font-normal text-white/50">(optional)</span>
             </label>
             <input
               id={`${ids}-genre`}
               name="genre"
-              required
               defaultValue={initial?.genre}
               placeholder="e.g. Jazz, 90s hip hop, synth-pop"
               className={inputClass}
