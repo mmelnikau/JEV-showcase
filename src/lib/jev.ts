@@ -4,6 +4,11 @@ import type { Album } from "./album";
 
 let client: TypeSafeClient | undefined;
 
+/** Whether a Jev API key is configured. Without one the app still works, minus AI sorting. */
+export function hasJevKey() {
+  return Boolean(process.env.TYPESAFE_API_KEY?.trim());
+}
+
 /**
  * Shared Jev (TypeSafe AI) client. Reads TYPESAFE_API_KEY and TYPESAFE_DEFAULT_MODEL.
  * Created on first use, because the constructor throws when the key is missing.
