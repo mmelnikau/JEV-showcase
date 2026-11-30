@@ -11,6 +11,18 @@ import { useMagicProfile } from "./useMagicProfile";
 
 const gridSizes = "(min-width: 1024px) 260px, (min-width: 640px) 30vw, 45vw";
 
+/** Same orders as the homepage's dropdown, plus Jev's "smart" order for known visitors. */
+type Sort = "smart" | "added" | "release" | "name";
+const SORT_OPTIONS: { value: Sort; label: string }[] = [
+  { value: "smart", label: "Smart sorting ✨" },
+  { value: "added", label: "Date added" },
+  { value: "release", label: "Release date" },
+  { value: "name", label: "Name" },
+];
+
+// Like the homepage's database collation: case-insensitive, ignores leading punctuation.
+const collator = new Intl.Collator("en", { sensitivity: "base", ignorePunctuation: true });
+
 type Result = { key: string; ranking: MagicRanking } | { key: string; failed: true };
 
 /** A saved ranking is re-requested from Jev after this long, so catalog changes get picked up. */
@@ -49,6 +61,12 @@ function cacheRanking(key: string, ranking: MagicRanking) {
 export function MagicCatalog({ albums }: { albums: Album[] }) {
   const profile = useMagicProfile();
 
+  // null: not chosen yet, so smart sorting for known visitors and date added otherwise.
+  const [chosenSort, setChosenSort] = useState<Sort | null>(null);
+  const sort: Sort =
+    chosenSort === null || chosenSort === "smart" ? (profile ? "smart" : "added") : chosenSort;
+  const smart = sort === "smart";
+
   // What Jev ranks on. The name stays in the browser. Also the cache key.
   const key = profile
     ? JSON.stringify({
@@ -66,7 +84,7 @@ export function MagicCatalog({ albums }: { albums: Album[] }) {
   const hasResult = current !== null;
 
   useEffect(() => {
-    if (!key || hasResult) return;
+    if (!smart || !key || hasResult) return;
     const controller = new AbortController();
     fetch("/api/jev/magic-rank", {
       method: "POST",
@@ -85,11 +103,19 @@ export function MagicCatalog({ albums }: { albums: Album[] }) {
         setResult({ key, failed: true });
       });
     return () => controller.abort();
-  }, [key, hasResult]);
+  }, [smart, key, hasResult]);
 
-  const ranking = current && "ranking" in current ? current.ranking : null;
+  const ranking = smart && current && "ranking" in current ? current.ranking : null;
   const items = useMemo(() => {
-    if (!ranking) return albums.map((album) => ({ album, fit: null as number | null }));
+    const plain = (list: Album[]) => list.map((album) => ({ album, fit: null as number | null }));
+    // `albums` arrives in date-added order (newest first).
+    if (sort === "release") {
+      return plain([...albums].sort((a, b) => b.year - a.year || collator.compare(a.title, b.title)));
+    }
+    if (sort === "name") {
+      return plain([...albums].sort((a, b) => collator.compare(a.title, b.title) || collator.compare(a.artist, b.artist)));
+    }
+    if (!ranking) return plain(albums);
     const bySlug = new Map(albums.map((a) => [a.slug, a]));
     const ranked = ranking.flatMap(({ slug, fit }) => {
       const album = bySlug.get(slug);
@@ -97,24 +123,47 @@ export function MagicCatalog({ albums }: { albums: Album[] }) {
     });
     const rankedSlugs = new Set(ranking.map((r) => r.slug));
     return [...ranked, ...albums.filter((a) => !rankedSlugs.has(a.slug)).map((album) => ({ album, fit: null }))];
-  }, [albums, ranking]);
+  }, [albums, ranking, sort]);
 
-  const sorting = profile && !current;
-  const failed = current !== null && "failed" in current;
+  const sorting = smart && profile && !current;
+  const failed = smart && current !== null && "failed" in current;
+  const options = SORT_OPTIONS.filter((o) => o.value !== "smart" || profile);
 
   return (
     <section>
-      <div className="mb-6">
-        <h1 className="text-4xl font-bold tracking-tight">Picked for you</h1>
-        <p className="mt-1 text-foreground/60" role="status">
-          {sorting ? (
-            <span className="animate-pulse">✨ Jev is sorting the records for {profile.name}…</span>
-          ) : ranking && profile ? (
-            <>Sorted by Jev for {profile.name}.</>
-          ) : (
-            "Newest first."
-          )}
-        </p>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-bold tracking-tight">Picked for you</h1>
+          <p className="mt-1 text-foreground/60" role="status">
+            {sorting ? (
+              <span className="animate-pulse">✨ Jev is sorting the records for {profile.name}…</span>
+            ) : ranking && profile ? (
+              <>Sorted by Jev for {profile.name}.</>
+            ) : sort === "release" ? (
+              "Newest releases first."
+            ) : sort === "name" ? (
+              "A to Z by title."
+            ) : (
+              "Newest first."
+            )}
+          </p>
+        </div>
+
+        {/* Same look as the homepage's SortSelect, but sorts in the browser. */}
+        <label className="flex items-center gap-2 text-sm text-foreground/60">
+          Sort by
+          <select
+            value={sort}
+            onChange={(e) => setChosenSort(e.target.value as Sort)}
+            className="rounded-md border border-foreground/15 bg-surface px-3 py-1.5 text-foreground focus:border-foreground/40 focus:outline-none"
+          >
+            {options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       <MagicProfileCard />
