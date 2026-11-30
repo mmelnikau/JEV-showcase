@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
+import { PersonaSelect } from "@/components/PersonaSelect";
 import { RecordCover } from "@/components/RecordCover";
 import type { Album } from "@/lib/album";
-import { SortSelect } from "@/components/SortSelect";
-import { SORTS, getAlbums, getBestSellers, parseSort } from "@/lib/albums";
+import { getAlbums, getBestSellers } from "@/lib/albums";
+import { rankAlbums, type RankedAlbum } from "@/lib/jev";
+import { PERSONAS, parsePersona, type PersonaId } from "@/lib/personas";
 
 export const metadata: Metadata = {
   title: "AI — JEVinyl",
@@ -12,7 +15,14 @@ export const metadata: Metadata = {
 
 const gridSizes = "(min-width: 1024px) 260px, (min-width: 640px) 30vw, 45vw";
 
-const sortOptions = Object.entries(SORTS).map(([value, { label }]) => ({ value, label }));
+const personaOptions = Object.entries(PERSONAS).map(([value, { label }]) => ({ value, label }));
+
+/** Jev's ranking for one persona, cached so Jev is asked at most once an hour per persona. */
+async function getRanking(persona: PersonaId): Promise<RankedAlbum[]> {
+  "use cache";
+  cacheLife("hours");
+  return rankAlbums(PERSONAS[persona].profile, await getAlbums());
+}
 
 export default async function AiPage({ searchParams }: PageProps<"/ai">) {
   const bestSellers = await getBestSellers();
@@ -45,48 +55,98 @@ export default async function AiPage({ searchParams }: PageProps<"/ai">) {
         </section>
       )}
 
-      <Suspense fallback={<CatalogHeading />}>
-        <Catalog searchParams={searchParams} />
-      </Suspense>
+      <section>
+        <Suspense fallback={<CatalogHeading />}>
+          <PersonaHeader searchParams={searchParams} />
+        </Suspense>
+        <Suspense fallback={<p className="py-20 text-center text-foreground/60">Jev is sorting the records…</p>}>
+          <RankedCatalog searchParams={searchParams} />
+        </Suspense>
+      </section>
     </>
   );
 }
 
 function CatalogHeading({ children }: { children?: React.ReactNode }) {
   return (
-    <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-      <h1 className="text-4xl font-bold tracking-tight">Fresh off the press</h1>
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="text-4xl font-bold tracking-tight">Picked for you</h1>
+        <p className="mt-1 text-foreground/60">Every record, sorted by Jev for the shopper you choose.</p>
+      </div>
       {children}
     </div>
   );
 }
 
-async function Catalog({ searchParams }: Pick<PageProps<"/ai">, "searchParams">) {
-  const sort = parseSort((await searchParams).sort);
-  const albums = await getAlbums(sort);
+async function PersonaHeader({ searchParams }: Pick<PageProps<"/ai">, "searchParams">) {
+  const persona = parsePersona((await searchParams).persona);
+  const { profile } = PERSONAS[persona];
 
   return (
-    <section>
+    <>
       <CatalogHeading>
-        <SortSelect value={sort} options={sortOptions} />
+        <PersonaSelect value={persona} options={personaOptions} />
       </CatalogHeading>
+
+      <dl className="mb-10 grid gap-x-8 gap-y-3 rounded-lg border border-foreground/10 bg-surface/80 p-5 text-sm sm:grid-cols-[auto_1fr]">
+        <dt className="text-foreground/60">Name</dt>
+        <dd>
+          {profile.name}, {profile.age}, {profile.gender}
+        </dd>
+        <dt className="text-foreground/60">About</dt>
+        <dd>{profile.bio}</dd>
+        <dt className="text-foreground/60">Likes</dt>
+        <dd className="flex flex-wrap gap-2">
+          {profile.likes.map((like) => (
+            <span key={like} className="rounded-full bg-foreground/10 px-2.5 py-0.5">
+              {like}
+            </span>
+          ))}
+        </dd>
+      </dl>
+    </>
+  );
+}
+
+async function RankedCatalog({ searchParams }: Pick<PageProps<"/ai">, "searchParams">) {
+  const persona = parsePersona((await searchParams).persona);
+
+  let ranked: RankedAlbum[] | null = null;
+  try {
+    ranked = await getRanking(persona);
+  } catch (err) {
+    console.error("Jev ranking failed, showing the default order", err);
+  }
+  const items = ranked ?? (await getAlbums()).map((album) => ({ album, fit: null }));
+
+  return (
+    <>
+      {!ranked && (
+        <p role="status" className="mb-6 rounded-md bg-foreground/10 px-4 py-2 text-sm">
+          Jev is unavailable right now, so the records are in the default order.
+        </p>
+      )}
       <ul className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
-        {albums.map((album) => (
+        {items.map(({ album, fit }) => (
           <li key={album.slug}>
-            <AlbumCard album={album} />
+            <AlbumCard album={album} fit={fit} />
           </li>
         ))}
       </ul>
-    </section>
+    </>
   );
 }
 
 function AlbumCard({
   album,
   priority,
+  fit,
 }: {
   album: Album;
   priority?: boolean;
+  /** Jev's 0–1 fit score, shown as a match percentage. */
+  fit?: number | null;
 }) {
   return (
     <Link href={`/records/${album.slug}`} className="block">
@@ -100,6 +160,9 @@ function AlbumCard({
         </div>
         <p className="shrink-0 font-mono text-sm">€{album.price.toFixed(2)}</p>
       </div>
+      {fit != null && (
+        <p className="mt-1 font-mono text-xs text-foreground/60">{Math.round(fit * 100)}% match</p>
+      )}
     </Link>
   );
 }
