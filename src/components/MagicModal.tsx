@@ -16,13 +16,27 @@ export type MagicProfile = {
 /** localStorage key: { status: "saved", profile } or { status: "dismissed" }. */
 export const MAGIC_STORAGE_KEY = "jevinyl.magic";
 
+/** Window event that reopens the modal (sent by the navbar button). */
+export const MAGIC_OPEN_EVENT = "jevinyl:open-magic";
+
+type Stored = { status: "saved"; profile: MagicProfile } | { status: "dismissed" };
+
 const GENDERS = ["Woman", "Man", "Non-binary", "Prefer not to say"];
 
 const labelClass = "mb-1.5 block text-[13px] font-semibold text-white";
 const inputClass =
   "h-[34px] w-full rounded-lg border border-white/10 bg-black/35 px-3 text-[13px] text-white transition placeholder:text-white/30 hover:border-white/20 focus:border-fuchsia-400/60 focus:ring-2 focus:ring-fuchsia-500/20 focus:outline-none";
 
-function remember(value: { status: "saved"; profile: MagicProfile } | { status: "dismissed" }) {
+function readStored(): Stored | null {
+  try {
+    const raw = localStorage.getItem(MAGIC_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Stored) : null;
+  } catch {
+    return null;
+  }
+}
+
+function remember(value: Stored) {
   try {
     localStorage.setItem(MAGIC_STORAGE_KEY, JSON.stringify(value));
   } catch {
@@ -30,23 +44,37 @@ function remember(value: { status: "saved"; profile: MagicProfile } | { status: 
   }
 }
 
-/** First-visit modal asking for a music profile. Shows only when nothing is stored yet. */
+/**
+ * Music-profile modal. Opens by itself only on a first visit (nothing stored yet);
+ * after that only via MAGIC_OPEN_EVENT, pre-filled with the saved profile.
+ */
 export function MagicModal() {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [initial, setInitial] = useState<MagicProfile | null>(null);
+  const [formKey, setFormKey] = useState(0);
   const [artists, setArtists] = useState<string[]>([]);
   const [draft, setDraft] = useState("");
   const ids = useId();
 
   useEffect(() => {
-    let stored: string | null = null;
-    try {
-      stored = localStorage.getItem(MAGIC_STORAGE_KEY);
-    } catch {}
-    if (!stored) dialogRef.current?.showModal();
+    if (!readStored()) dialogRef.current?.showModal();
+
+    function reopen() {
+      const stored = readStored();
+      const profile = stored?.status === "saved" ? stored.profile : null;
+      setInitial(profile);
+      setArtists(profile?.artists ?? []);
+      setDraft("");
+      setFormKey((k) => k + 1); // Remount the form so it shows the saved values.
+      dialogRef.current?.showModal();
+    }
+    window.addEventListener(MAGIC_OPEN_EVENT, reopen);
+    return () => window.removeEventListener(MAGIC_OPEN_EVENT, reopen);
   }, []);
 
+  /** Closing without saving. Rejects only if nothing was saved before; a saved profile is kept. */
   function dismiss() {
-    remember({ status: "dismissed" });
+    if (readStored()?.status !== "saved") remember({ status: "dismissed" });
     dialogRef.current?.close();
   }
 
@@ -133,7 +161,7 @@ export function MagicModal() {
           </svg>
         </button>
 
-        <form onSubmit={onSubmit} className="relative px-6 pt-8 pb-6 sm:px-8">
+        <form key={formKey} onSubmit={onSubmit} className="relative px-6 pt-8 pb-6 sm:px-8">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/15 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-fuchsia-300 uppercase">
             <span aria-hidden>✦</span> Personalized curation
           </span>
@@ -156,6 +184,7 @@ export function MagicModal() {
                 required
                 autoFocus
                 autoComplete="given-name"
+                defaultValue={initial?.name}
                 placeholder="Your first name"
                 className={inputClass}
               />
@@ -172,6 +201,7 @@ export function MagicModal() {
                 min={1}
                 max={120}
                 inputMode="numeric"
+                defaultValue={initial?.age}
                 placeholder="30"
                 className={inputClass}
               />
@@ -183,7 +213,14 @@ export function MagicModal() {
             <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-4">
               {GENDERS.map((g, i) => (
                 <label key={g} className="cursor-pointer">
-                  <input type="radio" name="gender" value={g} required={i === 0} className="peer sr-only" />
+                  <input
+                    type="radio"
+                    name="gender"
+                    value={g}
+                    required={i === 0}
+                    defaultChecked={initial?.gender === g}
+                    className="peer sr-only"
+                  />
                   <span className="flex min-h-[31px] items-center justify-center rounded-lg border border-white/10 bg-black/35 px-2 py-1.5 text-center text-[13px] leading-tight font-medium text-white/85 transition hover:border-white/25 peer-checked:border-pink-400/70 peer-checked:bg-gradient-to-br peer-checked:from-fuchsia-600/40 peer-checked:via-pink-600/25 peer-checked:to-purple-700/40 peer-checked:text-white peer-checked:shadow-[0_0_18px_-2px_rgba(217,70,239,.55)] peer-focus-visible:ring-2 peer-focus-visible:ring-fuchsia-400/50">
                     {g}
                   </span>
@@ -200,6 +237,7 @@ export function MagicModal() {
               id={`${ids}-genre`}
               name="genre"
               required
+              defaultValue={initial?.genre}
               placeholder="e.g. Jazz, 90s hip hop, synth-pop"
               className={inputClass}
             />
