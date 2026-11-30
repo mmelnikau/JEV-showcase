@@ -5,13 +5,10 @@ import { useMagicProfile } from "./useMagicProfile";
 const card = "mb-10 rounded-lg border border-foreground/10 bg-surface/80 p-5 text-sm";
 
 /** What the visitor told us in the music-magic modal, read from localStorage. */
-export function MagicProfileCard() {
+export function MagicProfileCard({ id }: { id?: string }) {
   const profile = useMagicProfile();
 
-  if (profile === undefined) {
-    // Not read yet: hold the space so the page doesn't jump.
-    return <div aria-hidden className={`${card} h-[9.5rem] animate-pulse`} />;
-  }
+  if (profile === undefined) return null; // Not read from localStorage yet.
 
   if (profile === null) {
     return (
@@ -24,7 +21,7 @@ export function MagicProfileCard() {
   const notGiven = <span className="text-foreground/40">Not given</span>;
 
   return (
-    <dl className={`${card} grid gap-x-8 gap-y-3 sm:grid-cols-[auto_1fr]`}>
+    <dl id={id} className={`${card} grid gap-x-8 gap-y-3 sm:grid-cols-[auto_1fr]`}>
       <dt className="text-foreground/60">Name</dt>
       <dd>{profile.name}</dd>
       <dt className="text-foreground/60">Age</dt>

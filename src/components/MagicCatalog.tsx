@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { Album } from "@/lib/album";
 import type { MagicRanking } from "@/lib/jev-magic";
 import { RecordCover } from "./RecordCover";
@@ -63,6 +63,8 @@ export function MagicCatalog({ albums }: { albums: Album[] }) {
 
   // null: not chosen yet, so smart sorting for known visitors and date added otherwise.
   const [chosenSort, setChosenSort] = useState<Sort | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
+  const detailsId = useId();
   const sort: Sort =
     chosenSort === null || chosenSort === "smart" ? (profile ? "smart" : "added") : chosenSort;
   const smart = sort === "smart";
@@ -133,7 +135,33 @@ export function MagicCatalog({ albums }: { albums: Album[] }) {
     <section>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-bold tracking-tight">Picked for you</h1>
+          <h1 className="text-4xl font-bold tracking-tight">
+            Picked for{" "}
+            {profile ? (
+              <button
+                type="button"
+                onClick={() => setShowDetails(!showDetails)}
+                aria-expanded={showDetails}
+                aria-controls={detailsId}
+                title={showDetails ? "Hide your details" : "Show your details"}
+                className="inline-flex items-baseline gap-1.5 rounded-md text-reply decoration-reply/40 decoration-2 underline-offset-[6px] transition hover:underline focus-visible:ring-2 focus-visible:ring-reply/60 focus-visible:outline-none"
+              >
+                {profile.name}
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden
+                  className={`size-6 self-center transition-transform ${showDetails ? "rotate-180" : ""}`}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.5}
+                >
+                  <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            ) : (
+              "you"
+            )}
+          </h1>
           <p className="mt-1 text-foreground/60" role="status">
             {sorting ? (
               <span className="animate-pulse">✨ Jev is sorting the records for {profile.name}…</span>
@@ -166,7 +194,8 @@ export function MagicCatalog({ albums }: { albums: Album[] }) {
         </label>
       </div>
 
-      <MagicProfileCard />
+      {/* Known visitor: details on demand. Unknown: always say so. Not read yet: nothing. */}
+      {(profile === null || (profile && showDetails)) && <MagicProfileCard id={detailsId} />}
 
       {failed && (
         <p role="status" className="mb-6 rounded-md bg-foreground/10 px-4 py-2 text-sm">
