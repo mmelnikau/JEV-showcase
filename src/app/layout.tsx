@@ -22,6 +22,14 @@ export const metadata: Metadata = {
   icons: { icon: "https://canvasreply.com/favicon.ico" },
 };
 
+/** Every demo page, for quick navigation from the footer. */
+const FOOTER_LINKS = [
+  { href: "/", label: "Home" },
+  { href: "/ai", label: "AI" },
+  { href: "/ai-with-magic", label: "AI with magic" },
+  { href: "/thank-you", label: "Thank you" },
+] as const;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -50,6 +58,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </main>
         <footer className="border-t border-foreground/10 py-6 text-center text-sm text-foreground/50">
+          <nav aria-label="Demo pages">
+            <ul className="mb-3 flex flex-wrap justify-center gap-x-6 gap-y-2">
+              {FOOTER_LINKS.map(({ href, label }) => (
+                <li key={href}>
+                  <Link href={href} className="text-foreground/70 transition hover:text-reply">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
           Groove Shelf — a showcase store. Nothing here is for sale.
         </footer>
       </body>
