@@ -13,9 +13,10 @@ const albumSchema = new mongoose.Schema({
   /** Path under /public, e.g. /covers/abbey-road.jpg */
   cover: { type: String, required: true },
   tracks: [String],
-});
+}, { timestamps: true });
 
-export type Album = InferSchemaType<typeof albumSchema>;
+/** What the app reads: timestamps are only used for sorting and are projected out. */
+export type Album = Omit<InferSchemaType<typeof albumSchema>, "createdAt" | "updatedAt">;
 
 export const AlbumModel =
   (mongoose.models.Album as mongoose.Model<Album>) ??

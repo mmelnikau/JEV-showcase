@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { RecordCover } from "@/components/RecordCover";
 import type { Album } from "@/lib/album";
-import { getAlbums, getBestSellers } from "@/lib/albums";
+import { SortSelect } from "@/components/SortSelect";
+import { SORTS, getAlbums, getBestSellers, parseSort } from "@/lib/albums";
 
 export const metadata: Metadata = {
   title: "Start — JEVinyl",
@@ -10,8 +12,10 @@ export const metadata: Metadata = {
 
 const gridSizes = "(min-width: 1024px) 260px, (min-width: 640px) 30vw, 45vw";
 
-export default async function Home() {
-  const [albums, bestSellers] = await Promise.all([getAlbums(), getBestSellers()]);
+const sortOptions = Object.entries(SORTS).map(([value, { label }]) => ({ value, label }));
+
+export default async function Home({ searchParams }: PageProps<"/">) {
+  const bestSellers = await getBestSellers();
 
   return (
     <>
@@ -41,22 +45,39 @@ export default async function Home() {
         </section>
       )}
 
-      <section className="mb-10">
-        <h1 className="text-4xl font-bold tracking-tight">Fresh off the press</h1>
-        <p className="mt-2 text-foreground/60">
-          {albums.length} records, from 1950s jazz to this year&apos;s chart
-          toppers.
-        </p>
-      </section>
+      <Suspense fallback={<CatalogHeading />}>
+        <Catalog searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
 
+function CatalogHeading({ children }: { children?: React.ReactNode }) {
+  return (
+    <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+      <h1 className="text-4xl font-bold tracking-tight">Fresh off the press</h1>
+      {children}
+    </div>
+  );
+}
+
+async function Catalog({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+  const sort = parseSort((await searchParams).sort);
+  const albums = await getAlbums(sort);
+
+  return (
+    <section>
+      <CatalogHeading>
+        <SortSelect value={sort} options={sortOptions} />
+      </CatalogHeading>
       <ul className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
-        {albums.map((album, i) => (
+        {albums.map((album) => (
           <li key={album.slug}>
-            <AlbumCard album={album} priority={i < 4} />
+            <AlbumCard album={album} />
           </li>
         ))}
       </ul>
-    </>
+    </section>
   );
 }
 
