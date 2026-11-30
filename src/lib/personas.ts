@@ -56,6 +56,7 @@ export const PERSONAS = {
 
 export type PersonaId = keyof typeof PERSONAS;
 
-export function parsePersona(value: unknown): PersonaId {
-  return typeof value === "string" && Object.hasOwn(PERSONAS, value) ? (value as PersonaId) : "tom";
+/** The persona in the URL, or null for none (the plain "date added" order). */
+export function parsePersona(value: unknown): PersonaId | null {
+  return typeof value === "string" && Object.hasOwn(PERSONAS, value) ? (value as PersonaId) : null;
 }

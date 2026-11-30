@@ -72,7 +72,9 @@ function CatalogHeading({ children }: { children?: React.ReactNode }) {
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-4xl font-bold tracking-tight">Picked for you</h1>
-        <p className="mt-1 text-foreground/60">Every record, sorted by Jev for the shopper you choose.</p>
+        <p className="mt-1 text-foreground/60">
+          Newest first. Pick a shopper and Jev re-sorts every record for them.
+        </p>
       </div>
       {children}
     </div>
@@ -81,13 +83,17 @@ function CatalogHeading({ children }: { children?: React.ReactNode }) {
 
 async function PersonaHeader({ searchParams }: Pick<PageProps<"/ai">, "searchParams">) {
   const persona = parsePersona((await searchParams).persona);
+  const heading = (
+    <CatalogHeading>
+      <PersonaSelect value={persona} options={personaOptions} />
+    </CatalogHeading>
+  );
+  if (!persona) return heading;
   const { profile } = PERSONAS[persona];
 
   return (
     <>
-      <CatalogHeading>
-        <PersonaSelect value={persona} options={personaOptions} />
-      </CatalogHeading>
+      {heading}
 
       <dl className="mb-10 grid gap-x-8 gap-y-3 rounded-lg border border-foreground/10 bg-surface/80 p-5 text-sm sm:grid-cols-[auto_1fr]">
         <dt className="text-foreground/60">Name</dt>
@@ -113,16 +119,19 @@ async function RankedCatalog({ searchParams }: Pick<PageProps<"/ai">, "searchPar
   const persona = parsePersona((await searchParams).persona);
 
   let ranked: RankedAlbum[] | null = null;
-  try {
-    ranked = await getRanking(persona);
-  } catch (err) {
-    console.error("Jev ranking failed, showing the default order", err);
+  if (persona) {
+    try {
+      ranked = await getRanking(persona);
+    } catch (err) {
+      console.error("Jev ranking failed, showing the default order", err);
+    }
   }
-  const items = ranked ?? (await getAlbums()).map((album) => ({ album, fit: null }));
+  // No persona (or Jev failed): newest first, like the homepage's "Date added".
+  const items = ranked ?? (await getAlbums("added")).map((album) => ({ album, fit: null }));
 
   return (
     <>
-      {!ranked && (
+      {persona && !ranked && (
         <p role="status" className="mb-6 rounded-md bg-foreground/10 px-4 py-2 text-sm">
           Jev is unavailable right now, so the records are in the default order.
         </p>
