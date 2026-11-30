@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
+import { MagicModal } from "@/components/MagicModal";
 import { PersonaSelect } from "@/components/PersonaSelect";
 import { RecordCover } from "@/components/RecordCover";
 import type { Album } from "@/lib/album";
@@ -29,6 +30,8 @@ export default async function AiWithMagicPage({ searchParams }: PageProps<"/ai-w
 
   return (
     <>
+      <MagicModal />
+
       {bestSellers.length > 0 && (
         <section
           aria-labelledby="best-sellers"
