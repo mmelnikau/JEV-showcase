@@ -13,10 +13,23 @@ const gridSizes = "(min-width: 1024px) 260px, (min-width: 640px) 30vw, 45vw";
 
 type Result = { key: string; ranking: MagicRanking } | { key: string; failed: true };
 
-function readCachedRanking(key: string): MagicRanking | null {
+/** A saved ranking is re-requested from Jev after this long, so catalog changes get picked up. */
+const RANKING_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+type CachedRanking = { key: string; ranking: MagicRanking; rankedAt: number };
+
+/**
+ * The saved ranking for this profile, or null when there is none, it is older than a day,
+ * or the catalog now has records it doesn't cover (new arrivals get ranked straight away).
+ */
+function readCachedRanking(key: string, albums: Album[]): MagicRanking | null {
   try {
-    const cached = JSON.parse(localStorage.getItem(MAGIC_RANKING_KEY) ?? "null");
-    return cached?.key === key && Array.isArray(cached.ranking) ? cached.ranking : null;
+    const cached: CachedRanking | null = JSON.parse(localStorage.getItem(MAGIC_RANKING_KEY) ?? "null");
+    if (cached?.key !== key || !Array.isArray(cached.ranking) || typeof cached.rankedAt !== "number") return null;
+    const age = Date.now() - cached.rankedAt;
+    if (age < 0 || age > RANKING_MAX_AGE_MS) return null;
+    const ranked = new Set(cached.ranking.map((r) => r.slug));
+    return albums.every((a) => ranked.has(a.slug)) ? cached.ranking : null;
   } catch {
     return null;
   }
@@ -24,7 +37,8 @@ function readCachedRanking(key: string): MagicRanking | null {
 
 function cacheRanking(key: string, ranking: MagicRanking) {
   try {
-    localStorage.setItem(MAGIC_RANKING_KEY, JSON.stringify({ key, ranking }));
+    const value: CachedRanking = { key, ranking, rankedAt: Date.now() };
+    localStorage.setItem(MAGIC_RANKING_KEY, JSON.stringify(value));
   } catch {}
 }
 
@@ -46,7 +60,7 @@ export function MagicCatalog({ albums }: { albums: Album[] }) {
     : null;
 
   const [result, setResult] = useState<Result | null>(null);
-  const cached = useMemo(() => (key ? readCachedRanking(key) : null), [key]);
+  const cached = useMemo(() => (key ? readCachedRanking(key, albums) : null), [key, albums]);
   const current: Result | null =
     key && result?.key === key ? result : key && cached ? { key, ranking: cached } : null;
   const hasResult = current !== null;

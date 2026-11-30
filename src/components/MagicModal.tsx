@@ -20,7 +20,7 @@ export const MAGIC_STORAGE_KEY = "jevinyl.magic";
 /** Window event that reopens the modal (sent by the navbar button). */
 export const MAGIC_OPEN_EVENT = "jevinyl:open-magic";
 
-/** localStorage key for Jev's ranking of the saved profile: { key, ranking }. Cleared on logout. */
+/** localStorage key for Jev's ranking of the saved profile: { key, ranking, rankedAt }. Expires after a day; cleared on logout. */
 export const MAGIC_RANKING_KEY = "jevinyl.magicRanking";
 
 /** Window event sent after the stored value changes in this tab. */
